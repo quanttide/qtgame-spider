@@ -79,6 +79,13 @@
   .card.sel{transform:translateY(-8px);box-shadow:0 0 0 3px var(--gold),0 6px 14px rgba(0,0,0,.45)}
   .card.hint{box-shadow:0 0 0 3px #59e0a0,0 6px 14px rgba(0,0,0,.45);animation:pulse 1s infinite}
   @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(89,224,160,.45),0 6px 14px rgba(0,0,0,.45)}}
+  /* 发牌：新牌从牌堆位飞进牌列，落地前不拦点击（both 让延迟期先藏着） */
+  @keyframes dealIn{
+    from{opacity:0;transform:translate(var(--dx,0px),var(--dy,0px)) scale(.55) rotate(-12deg)}
+    55%{opacity:1}
+    to{opacity:1;transform:none}
+  }
+  .card.dealing{animation:dealIn .34s cubic-bezier(.22,.8,.3,1) both;animation-delay:var(--d,0s);z-index:6}
   .slot.target::after{content:"";position:absolute;inset:-4px -3px;top:calc(var(--ch) - 6px);border:3px dashed #59e0a0;border-radius:10px;pointer-events:none}
   .slot.drop-ok::after{content:"";position:absolute;inset:-5px -4px;top:-6px;border:3px solid #7ef0b6;border-radius:12px;background:rgba(126,240,182,.12);pointer-events:none;box-shadow:0 0 18px rgba(126,240,182,.4)}
   .slot.drop-bad::after{content:"";position:absolute;inset:-5px -4px;top:-6px;border:3px solid rgba(255,120,120,.6);border-radius:12px;pointer-events:none}
@@ -233,7 +240,9 @@
     undoStack=[]; selected=null; hintPair=null;
     $('startOverlay').classList.remove('on'); $('winOverlay').classList.remove('on');
     $('sub').textContent = (diff===1?'单花色':diff===2?'两种花色':'四种花色')+' · 轻松陪玩';
-    save(); render();
+    save();
+    for(var c=0;c<10;c++) for(var i=0;i<cols[c].length;i++) cols[c][i]._deal=c;   // 开局这一手也走发牌动画
+    render();
   }
   function save(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(S)); }catch(e){} }
   function load(){ try{ var v=JSON.parse(localStorage.getItem(SAVE_KEY)); if(v&&v.cols&&v.cols.length===10&&v.stock) return v; }catch(e){} return null; }
@@ -302,9 +311,12 @@
     if(empty){ toast('有空列时不能发牌，先把牌放过去'); return; }
     if(!S.stock.length){ toast('牌发完啦'); return; }
     snapshot();
-    for(var c=0;c<10;c++){ var card=S.stock.shift(); card.up=true; S.cols[c].push(card); }
-    S.moves++; selected=null; hintPair=null; beep(440); save(); render();
-    collectRuns(); render();
+    var dealt=[];
+    for(var c=0;c<10;c++){ var card=S.stock.shift(); card.up=true; S.cols[c].push(card); dealt.push(card); }
+    S.moves++; selected=null; hintPair=null; beep(440);
+    collectRuns(); save();                     // 收摞后再存档，刷新不会退回收摞前（与 move() 同序）
+    for(var c=0;c<10;c++) dealt[c]._deal=c;    // 标记这十张新牌，render 里给它们发牌动画
+    render();
     if(S.found===8) win();
   }
   function win(){
@@ -336,9 +348,24 @@
     d.appendChild(r); d.appendChild(s); d.appendChild(b);
     return d;
   }
+  // 发牌动画：把标记过的牌从牌堆位飞到它该在的位置，按列错开落地
+  function fxDeal(list){
+    var st=stockSlot.getBoundingClientRect();
+    list.forEach(function(el){
+      var r=el.getBoundingClientRect();
+      el.style.setProperty('--dx',(st.left+st.width/2-(r.left+r.width/2))+'px');
+      el.style.setProperty('--dy',(st.top+st.height/2-(r.top+r.height/2))+'px');
+      el.style.setProperty('--d',(el._dealCol*0.05)+'s');
+      el.addEventListener('animationend',function(){
+        el.classList.remove('dealing');
+        el.style.removeProperty('--dx'); el.style.removeProperty('--dy'); el.style.removeProperty('--d');
+      },{once:true});
+    });
+  }
+
   function render(){
     if(!S) return;
-    var m=metrics(), root=document.documentElement;
+    var m=metrics(), root=document.documentElement, dealFx=[];
     root.style.setProperty('--cw',m.cw+'px'); root.style.setProperty('--ch',m.ch+'px');
     root.style.setProperty('--down',m.down+'px'); root.style.setProperty('--up',m.up+'px');
     var board=$('board'); board.innerHTML='';
@@ -365,6 +392,7 @@
           el=document.createElement('div'); el.className='card back';
           el.onclick=(function(col,idx){ return function(){ onCard(col,idx); }; })(c,i);
         }
+        if(card._deal!==undefined){ el.classList.add('dealing'); el._dealCol=card._deal; delete card._deal; dealFx.push(el); }
         el.style.top=y+'px';
         pile.appendChild(el);
         y += card.up ? m.up : m.down;
@@ -375,6 +403,7 @@
       (function(col){ slot.ondblclick=function(){ autoTo(col); }; })(c);
       board.appendChild(slot);
     }
+    if(dealFx.length) fxDeal(dealFx);
     $('moves').textContent=S.moves;
     $('found').textContent=S.found;
     $('score').textContent=S.score;

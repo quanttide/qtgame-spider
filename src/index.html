@@ -38,6 +38,20 @@
   .toprow .slot{width:var(--cw);height:var(--ch)}
   .toprow .found{border-color:rgba(255,255,255,.35)}
 
+  /* 手机底栏：高频操作钉在屏幕底边，滚到哪都够得着 */
+  .dockbar{
+    display:none;gap:10px;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:15;
+    background:rgba(0,0,0,.45);padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+  .dockbar .slot{--cw:60px;--ch:84px;width:60px;height:84px;flex:none}
+  .dockbar .spacer{flex:1}
+  .dockbar .dealbtn{font-size:15px}
+  @media (max-width:720px){
+    .dockbar{display:flex}
+    .toprow{display:none}
+    .wrap{padding-bottom:112px}
+  }
+
   /* 牌区 */
   .board{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-items:start}
   .slot{position:relative}
@@ -121,7 +135,7 @@
     <div class="stat">收好<br><b id="found">0</b>/8</div>
     <div class="stat">分数<br><b id="score">500</b></div>
   </div>
-  <div class="tools">
+  <div class="tools" id="tools">
     <button class="btn gold" id="hintBtn">提示</button>
     <button class="btn" id="undoBtn">撤销</button>
     <button class="btn ghost" id="newBtn">新游戏</button>
@@ -131,6 +145,8 @@
   </div>
   <div class="board" id="board"></div>
 </div>
+
+<div class="dockbar" id="dockbar"></div>
 
 <div class="msg" id="msg"></div>
 
@@ -326,23 +342,7 @@
     root.style.setProperty('--cw',m.cw+'px'); root.style.setProperty('--ch',m.ch+'px');
     root.style.setProperty('--down',m.down+'px'); root.style.setProperty('--up',m.up+'px');
     var board=$('board'); board.innerHTML='';
-    var toprow=$('toprow'); toprow.innerHTML='';
-
-    // 顶栏右侧：收牌区 + 牌堆
-    var f=document.createElement('div'); f.className='slot';
-    var fd=document.createElement('div'); fd.className='found'; fd.textContent='♠';
-    f.appendChild(fd); toprow.appendChild(f);
-
-    var st=document.createElement('div'); st.className='slot';
-    if(S.stock.length){
-      var dealBtn=document.createElement('div'); dealBtn.className='dealbtn';
-      dealBtn.textContent='发牌\n'+S.stock.length/10+'次';
-      dealBtn.onclick=deal; st.appendChild(dealBtn);
-    } else {
-      var done=document.createElement('div'); done.className='found'; done.textContent='✓';
-      st.appendChild(done);
-    }
-    toprow.appendChild(st);
+    updateStockUI();
 
     for(var c=0;c<10;c++){
       var slot=document.createElement('div'); slot.className='slot';
@@ -496,6 +496,39 @@
     }
   }
 
+  // ===== 收牌区与发牌堆：持久节点，窄屏移到底栏 =====
+  var foundSlot=document.createElement('div'); foundSlot.className='slot';
+  var foundMark=document.createElement('div'); foundMark.className='found'; foundMark.textContent='♠';
+  foundSlot.appendChild(foundMark);
+  var stockSlot=document.createElement('div'); stockSlot.className='slot';
+  function updateStockUI(){
+    stockSlot.innerHTML='';
+    if(S.stock.length){
+      var btn=document.createElement('div'); btn.className='dealbtn';
+      btn.textContent='发牌\n'+(S.stock.length/10)+'次';
+      btn.onclick=deal; stockSlot.appendChild(btn);
+    } else {
+      var d=document.createElement('div'); d.className='found'; d.textContent='✓';
+      stockSlot.appendChild(d);
+    }
+  }
+  function layoutBars(){
+    var narrow=window.innerWidth<=720;
+    var dock=$('dockbar'), tr=$('toprow'), tools=$('tools');
+    if(narrow){
+      if(dock.contains(foundSlot)) return;
+      dock.appendChild($('hintBtn')); dock.appendChild($('undoBtn'));
+      var sp=document.createElement('div'); sp.className='spacer';
+      dock.appendChild(sp);
+      dock.appendChild(foundSlot); dock.appendChild(stockSlot);
+    } else {
+      if(tr.contains(foundSlot)) return;
+      tr.appendChild(foundSlot); tr.appendChild(stockSlot);
+      tools.insertBefore($('undoBtn'), tools.firstChild);
+      tools.insertBefore($('hintBtn'), tools.firstChild);
+    }
+  }
+
   // 事件绑定
   Array.prototype.forEach.call(document.querySelectorAll('[data-diff]'),function(b){
     b.onclick=function(){ newGame(parseInt(b.getAttribute('data-diff'),10)); };
@@ -511,8 +544,9 @@
   document.addEventListener('pointermove',onPointerMove,{passive:false});
   document.addEventListener('pointerup',onPointerUp);
   document.addEventListener('pointercancel',onPointerCancel);
-  window.addEventListener('resize',function(){ if(drag){ endDragVisual(); drag=null; } render(); });
+  window.addEventListener('resize',function(){ layoutBars(); if(drag){ endDragVisual(); drag=null; } render(); });
 
+  layoutBars();
   var saved=load();
   if(saved){ S=saved; $('startOverlay').classList.remove('on'); render(); }
 })();

@@ -208,13 +208,37 @@ function posterHtml(kind, width, height) {
       transform:rotate(${(c % 2 ? 1 : -1) * (1 + (c % 3)) * 0.6}deg)">${cards.join('')}</div>`
   }
 
+  // 标题排版：品牌行 + 金底描边大字 + 金线——机审会判「标题直接用默认字体、美术设计不足」，
+  // 所以描边、投影、分层与金线一起上，不能只摆一行白字
+  const o = Math.max(3, Math.round(nameSize * .05))
+  const kicker = Math.round(nameSize * .32)
+  const outline = [[o, o], [-o, o], [o, -o], [-o, -o], [0, o], [0, -o], [o, 0], [-o, 0]]
+    .map(([x, y]) => `${x}px ${y}px 0 #4a3200`).join(',')
+  const titleShadow = `${outline},0 ${Math.round(nameSize * .05)}px 0 rgba(0,0,0,.45),0 ${Math.round(nameSize * .16)}px ${Math.round(nameSize * .22)}px rgba(0,0,0,.55)`
+  const hair = Math.max(3, Math.round(7 * scale))
+
   return `<style>${BASE_CSS}</style>
     <div style="width:${width}px;height:${height}px;display:flex;align-items:center;
       gap:${gap}px;padding:${pad}px">
-      <div style="flex:0 0 ${nameW}px;font-size:${nameSize}px;font-weight:800;
-        letter-spacing:${Math.round(4 * scale)}px;line-height:1.18;
-        text-shadow:0 ${Math.round(6 * scale)}px ${Math.round(14 * scale)}px rgba(0,0,0,.4)">
-        ${BRAND[0]}<br>${BRAND[1]}</div>
+      <div style="flex:0 0 ${nameW}px;position:relative;align-self:stretch;display:flex;flex-direction:column;justify-content:center">
+        <div style="position:absolute;inset:${-Math.round(pad * .7)}px;
+          background:radial-gradient(78% 88% at 42% 50%,rgba(3,26,18,.72) 0%,rgba(3,26,18,0) 74%)"></div>
+        <div style="position:relative">
+          <div style="display:flex;align-items:center;gap:${Math.round(16 * scale)}px;margin-bottom:${Math.round(14 * scale)}px">
+            <span style="font-size:${kicker}px;font-weight:800;letter-spacing:${Math.round(12 * scale)}px;color:#fbfaf6">${BRAND[0]}</span>
+            <span style="flex:1;height:${hair}px;border-radius:99px;
+              background:linear-gradient(90deg,#f4c04f 0%,rgba(244,192,79,.55) 55%,rgba(244,192,79,0) 100%)"></span>
+          </div>
+          <div style="font-size:${nameSize}px;font-weight:900;line-height:1.12;
+            letter-spacing:${Math.round(6 * scale)}px;color:#f7cf62;text-shadow:${titleShadow}">${BRAND[1]}</div>
+          <div style="margin-top:${Math.round(20 * scale)}px;display:flex;gap:${Math.round(10 * scale)}px;align-items:center">
+            <span style="width:${Math.round(nameSize * 1.15)}px;height:${Math.max(5, Math.round(10 * scale))}px;border-radius:99px;
+              background:linear-gradient(90deg,#f4c04f,#e0a52c);box-shadow:0 ${Math.round(4 * scale)}px ${Math.round(12 * scale)}px rgba(0,0,0,.45)"></span>
+            <span style="width:${Math.round(nameSize * .34)}px;height:${Math.max(5, Math.round(10 * scale))}px;border-radius:99px;
+              background:rgba(251,250,246,.6)"></span>
+          </div>
+        </div>
+      </div>
       <div style="flex:1;display:flex;justify-content:space-between;align-items:center;height:${colH}px">
         ${Array.from({ length: cols }, (_, c) => column(c)).join('')}
       </div>

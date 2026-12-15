@@ -33,7 +33,10 @@
   .btn.ghost{background:rgba(255,255,255,.16);color:#fff}
   .btn.gold{background:var(--gold);color:#5a3d00}
   .btn:disabled{opacity:.4;cursor:default}
-  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .toprow{display:flex;gap:8px;margin-left:auto}
+  .toprow .slot{width:var(--cw);height:var(--ch)}
+  .toprow .found{border-color:rgba(255,255,255,.35)}
 
   /* 牌区 */
   .board{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-items:start}
@@ -44,8 +47,11 @@
     position:absolute;left:0;width:var(--cw);height:var(--ch);
     border-radius:8px;background:var(--paper);color:var(--ink);
     box-shadow:0 1px 4px rgba(0,0,0,.35);border:1px solid rgba(0,0,0,.15);
-    transition:transform .12s ease,box-shadow .12s ease;
+    transition:transform .12s ease,box-shadow .12s ease,opacity .12s ease;
+    touch-action:none;
   }
+  .card.face{cursor:grab}
+  .card.drag-src{opacity:.25}
   .card .r{position:absolute;top:4px;left:6px;font-size:calc(var(--cw) * .30);font-weight:800;line-height:1}
   .card .s{position:absolute;top:calc(var(--cw) * .32);left:6px;font-size:calc(var(--cw) * .26);line-height:1}
   .card .big{position:absolute;right:6px;bottom:4px;font-size:calc(var(--cw) * .5);line-height:1;opacity:.9}
@@ -60,6 +66,14 @@
   .card.hint{box-shadow:0 0 0 3px #59e0a0,0 6px 14px rgba(0,0,0,.45);animation:pulse 1s infinite}
   @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(89,224,160,.45),0 6px 14px rgba(0,0,0,.45)}}
   .slot.target::after{content:"";position:absolute;inset:-4px -3px;top:calc(var(--ch) - 6px);border:3px dashed #59e0a0;border-radius:10px;pointer-events:none}
+  .slot.drop-ok::after{content:"";position:absolute;inset:-5px -4px;top:-6px;border:3px solid #7ef0b6;border-radius:12px;background:rgba(126,240,182,.12);pointer-events:none;box-shadow:0 0 18px rgba(126,240,182,.4)}
+  .slot.drop-bad::after{content:"";position:absolute;inset:-5px -4px;top:-6px;border:3px solid rgba(255,120,120,.6);border-radius:12px;pointer-events:none}
+
+  /* 拖拽中跟手的牌串 */
+  .drag-layer{position:fixed;left:0;top:0;z-index:50;pointer-events:none;filter:drop-shadow(0 12px 14px rgba(0,0,0,.5))}
+  .drag-layer .card{transition:none;transform:rotate(-2deg);box-shadow:0 6px 16px rgba(0,0,0,.45)}
+  body.dragging{cursor:grabbing}
+  body.dragging .card.face{cursor:grabbing}
 
   .dealbtn{
     position:absolute;inset:0;width:var(--cw);height:var(--ch);border-radius:8px;cursor:pointer;
@@ -113,6 +127,7 @@
     <button class="btn ghost" id="newBtn">新游戏</button>
     <button class="btn ghost" id="helpBtn">怎么玩</button>
     <button class="btn ghost" id="soundBtn">声音：开</button>
+    <div class="toprow" id="toprow"></div>
   </div>
   <div class="board" id="board"></div>
 </div>
@@ -136,7 +151,7 @@
   <div class="panel">
     <h2>怎么玩</h2>
     <ol>
-      <li>点一张牌选中，再点另一列放下。只能把牌放到比它大 1 的牌上（花色不限），或放到空列。</li>
+      <li>按住牌拖到另一列松手就能放下；也可以点一下选中、再点目标列。只能把牌放到比它大 1 的牌上（花色不限），或放到空列。</li>
       <li>一次可以移动一整串同花色、从大到小连着的牌。</li>
       <li>一列最上面的牌翻开了，把它移走后会自动翻开下面那张。</li>
       <li>凑齐同花色 K、Q、J……一直排到 A，这一串会自动收走。</li>
@@ -163,6 +178,7 @@
   var RED = {1:true,2:true,0:false,3:false};
   var SAVE_KEY = 'qtgame-spider-save';
   var S = null, undoStack = [], selected = null, hintPair = null, soundOn = true, audioCtx = null;
+  var drag = null; // {from,idx,cards,x0,y0,ox,oy,layer,moved}
 
   var $ = function(id){ return document.getElementById(id); };
   function toast(t){ var m=$('msg'); m.textContent=t; m.classList.add('on'); clearTimeout(m._t); m._t=setTimeout(function(){m.classList.remove('on')},1400); }
@@ -190,6 +206,7 @@
     return shuffled(deck);
   }
   function newGame(diff){
+    if(drag){ endDragVisual(); drag=null; }
     var deck=buildDeck(diff), cols=[], k=0;
     for(var c=0;c<10;c++){
       var n = c<4?6:5, col=[];
@@ -206,6 +223,7 @@
   function load(){ try{ var v=JSON.parse(localStorage.getItem(SAVE_KEY)); if(v&&v.cols&&v.cols.length===10&&v.stock) return v; }catch(e){} return null; }
   function snapshot(){ undoStack.push(JSON.stringify(S)); if(undoStack.length>200) undoStack.shift(); }
   function undo(){
+    if(drag){ endDragVisual(); drag=null; }
     if(!undoStack.length){ toast('没有可撤销的步骤'); return; }
     S=JSON.parse(undoStack.pop()); selected=null; hintPair=null; save(); render(); beep(360);
   }
@@ -308,11 +326,12 @@
     root.style.setProperty('--cw',m.cw+'px'); root.style.setProperty('--ch',m.ch+'px');
     root.style.setProperty('--down',m.down+'px'); root.style.setProperty('--up',m.up+'px');
     var board=$('board'); board.innerHTML='';
+    var toprow=$('toprow'); toprow.innerHTML='';
 
-    // 右上角：收牌区 + 牌堆
+    // 顶栏右侧：收牌区 + 牌堆
     var f=document.createElement('div'); f.className='slot';
     var fd=document.createElement('div'); fd.className='found'; fd.textContent='♠';
-    f.appendChild(fd); board.appendChild(f);
+    f.appendChild(fd); toprow.appendChild(f);
 
     var st=document.createElement('div'); st.className='slot';
     if(S.stock.length){
@@ -323,7 +342,7 @@
       var done=document.createElement('div'); done.className='found'; done.textContent='✓';
       st.appendChild(done);
     }
-    board.appendChild(st);
+    toprow.appendChild(st);
 
     for(var c=0;c<10;c++){
       var slot=document.createElement('div'); slot.className='slot';
@@ -337,7 +356,11 @@
           if(selected && selected.col===c && selected.idx<=i) extra='sel';
           if(hintPair && hintPair.from===c && hintPair.idx<=i) extra='hint';
           el=cardFace(card,extra);
-          (function(col,idx){ el.onclick=function(){ onCard(col,idx); }; })(c,i);
+          el.setAttribute('data-i',i);
+          (function(col,idx){
+            el.onclick=function(){ if(!drag || !drag.moved) onCard(col,idx); };
+            el.addEventListener('pointerdown',function(ev){ onPointerDown(ev,col,idx); });
+          })(c,i);
         } else {
           el=document.createElement('div'); el.className='card back';
           el.onclick=(function(col,idx){ return function(){ onCard(col,idx); }; })(c,i);
@@ -385,6 +408,94 @@
     if(isRun(selected.col,selected.idx) && canDrop(selected.col,selected.idx,col)) move(selected.col,selected.idx,col);
   }
 
+  // ===== 拖拽：按住牌串跟手移动，松手落到目标列 =====
+  function colAtPoint(x,y){
+    var board=$('board'), slots=board.querySelectorAll('.slot');
+    for(var i=0;i<slots.length;i++){
+      var r=slots[i].getBoundingClientRect();
+      if(x>=r.left && x<=r.right && y>=r.top-8 && y<=r.bottom+40) return i;
+    }
+    return -1;
+  }
+  function clearDropMark(){
+    var slots=$('board').querySelectorAll('.slot');
+    for(var i=0;i<slots.length;i++) slots[i].classList.remove('drop-ok','drop-bad');
+  }
+  function buildDragLayer(cards,m){
+    var layer=document.createElement('div'); layer.className='drag-layer';
+    for(var i=0;i<cards.length;i++){
+      var el=cardFace(cards[i]);
+      el.style.position='relative'; el.style.top=(i*m.up)+'px';
+      if(i<cards.length-1) el.style.marginBottom=(-(m.ch-m.up))+'px';
+      layer.appendChild(el);
+    }
+    document.body.appendChild(layer);
+    return layer;
+  }
+  function onPointerDown(e,col,idx){
+    if(e.button!==undefined && e.button!==0) return;
+    var a=S.cols[col];
+    if(!a[idx] || !a[idx].up) return;
+    // 只有能整串移动的牌才启动拖拽；点选仍交给 click
+    if(!isRun(col,idx) && idx!==a.length-1) return;
+    hintPair=null;
+    var cards=a.slice(idx);
+    drag={from:col,idx:idx,cards:cards,x0:e.clientX,y0:e.clientY,ox:0,oy:0,layer:null,moved:false,pid:e.pointerId,target:e.currentTarget};
+    try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(_){}
+    e.preventDefault();
+  }
+  function onPointerMove(e){
+    if(!drag || e.pointerId!==drag.pid) return;
+    var dx=e.clientX-drag.x0, dy=e.clientY-drag.y0;
+    if(!drag.moved){
+      if(Math.abs(dx)+Math.abs(dy)<8) return; // 阈值，避免把轻点当拖拽
+      drag.moved=true;
+      var m=metrics();
+      drag.ox=m.cw/2; drag.oy=22; // 抓住牌的中上部
+      drag.layer=buildDragLayer(drag.cards,m);
+      document.body.classList.add('dragging');
+      markDragSource(true);
+    }
+    drag.layer.style.transform='translate('+(e.clientX-drag.ox)+'px,'+(e.clientY-drag.oy)+'px)';
+    var to=colAtPoint(e.clientX,e.clientY);
+    clearDropMark();
+    if(to>=0 && to!==drag.from){
+      var slot=$('board').querySelectorAll('.slot')[to];
+      if(slot) slot.classList.add(canDrop(drag.from,drag.idx,to)?'drop-ok':'drop-bad');
+    }
+    e.preventDefault();
+  }
+  function onPointerUp(e){
+    if(!drag || e.pointerId!==drag.pid) return;
+    var d=drag;
+    try{ d.target.releasePointerCapture(d.pid); }catch(_){}
+    if(!d.moved){ drag=null; return; } // 没拖动，留给 click 做点选
+    var to=colAtPoint(e.clientX,e.clientY);
+    endDragVisual();
+    drag=null;
+    if(to>=0 && to!==d.from && isRun(d.from,d.idx) && canDrop(d.from,d.idx,to)) move(d.from,d.idx,to);
+    else render(); // 回弹：重绘回原位
+  }
+  function onPointerCancel(e){
+    if(!drag || (e.pointerId!==undefined && e.pointerId!==drag.pid)) return;
+    endDragVisual(); drag=null; render();
+  }
+  function endDragVisual(){
+    if(drag.layer && drag.layer.parentNode) drag.layer.parentNode.removeChild(drag.layer);
+    document.body.classList.remove('dragging');
+    clearDropMark();
+    markDragSource(false);
+  }
+  function markDragSource(on){
+    var slot=$('board').querySelectorAll('.slot')[drag.from];
+    if(!slot) return;
+    var cards=slot.querySelectorAll('.card.face');
+    for(var i=0;i<cards.length;i++){
+      var idx=parseInt(cards[i].getAttribute('data-i'),10);
+      if(!isNaN(idx) && idx>=drag.idx) cards[i].classList.toggle('drag-src',on);
+    }
+  }
+
   // 事件绑定
   Array.prototype.forEach.call(document.querySelectorAll('[data-diff]'),function(b){
     b.onclick=function(){ newGame(parseInt(b.getAttribute('data-diff'),10)); };
@@ -397,7 +508,10 @@
   $('helpClose').onclick=function(){ $('helpOverlay').classList.remove('on'); };
   $('winAgain').onclick=function(){ $('winOverlay').classList.remove('on'); $('startOverlay').classList.add('on'); };
   $('soundBtn').onclick=function(){ soundOn=!soundOn; this.textContent='声音：'+(soundOn?'开':'关'); };
-  window.addEventListener('resize',function(){ render(); });
+  document.addEventListener('pointermove',onPointerMove,{passive:false});
+  document.addEventListener('pointerup',onPointerUp);
+  document.addEventListener('pointercancel',onPointerCancel);
+  window.addEventListener('resize',function(){ if(drag){ endDragVisual(); drag=null; } render(); });
 
   var saved=load();
   if(saved){ S=saved; $('startOverlay').classList.remove('on'); render(); }

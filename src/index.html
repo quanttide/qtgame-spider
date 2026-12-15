@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>蜘蛛纸牌</title>
+<style>
+  :root{
+    --cw:64px; --ch:88px; --down:19px; --up:33px;
+    --felt:#0b6e4f; --felt2:#09553d;
+    --ink:#1d2430; --red:#c02b3a; --paper:#fbfaf6; --gold:#f4c04f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(circle at 50% 0,var(--felt) 0,var(--felt2) 100%);
+    color:#fff;overflow-x:hidden;user-select:none;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:12px 10px 24px;min-height:100%;display:flex;flex-direction:column}
+
+  /* 顶栏 */
+  .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .brand{font-size:20px;font-weight:700;letter-spacing:1px;margin-right:auto}
+  .brand small{display:block;font-size:11px;font-weight:400;opacity:.75;letter-spacing:0}
+  .stat{background:rgba(0,0,0,.22);border-radius:10px;padding:6px 12px;font-size:14px;line-height:1.25;text-align:center}
+  .stat b{font-size:18px}
+  .btn{
+    border:0;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer;
+    background:#fff;color:var(--ink);box-shadow:0 2px 0 rgba(0,0,0,.2);min-height:44px;
+  }
+  .btn:active{transform:translateY(1px);box-shadow:none}
+  .btn.ghost{background:rgba(255,255,255,.16);color:#fff}
+  .btn.gold{background:var(--gold);color:#5a3d00}
+  .btn:disabled{opacity:.4;cursor:default}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+
+  /* 牌区 */
+  .board{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;align-items:start}
+  .slot{position:relative}
+  .stock{height:var(--ch);position:relative}
+  .pile{position:relative;width:100%}
+  .card{
+    position:absolute;left:0;width:var(--cw);height:var(--ch);
+    border-radius:8px;background:var(--paper);color:var(--ink);
+    box-shadow:0 1px 4px rgba(0,0,0,.35);border:1px solid rgba(0,0,0,.15);
+    transition:transform .12s ease,box-shadow .12s ease;
+  }
+  .card .r{position:absolute;top:4px;left:6px;font-size:calc(var(--cw) * .30);font-weight:800;line-height:1}
+  .card .s{position:absolute;top:calc(var(--cw) * .32);left:6px;font-size:calc(var(--cw) * .26);line-height:1}
+  .card .big{position:absolute;right:6px;bottom:4px;font-size:calc(var(--cw) * .5);line-height:1;opacity:.9}
+  .card.red{color:var(--red)}
+  .card.face{background:var(--paper)}
+  .card.back{
+    background:repeating-linear-gradient(45deg,#274b8a 0 6px,#1d3a6b 6px 12px);
+    border:3px solid #fff;overflow:hidden;
+  }
+  .card.back::after{content:"";position:absolute;inset:6px;border:2px solid rgba(255,255,255,.55);border-radius:4px}
+  .card.sel{transform:translateY(-8px);box-shadow:0 0 0 3px var(--gold),0 6px 14px rgba(0,0,0,.45)}
+  .card.hint{box-shadow:0 0 0 3px #59e0a0,0 6px 14px rgba(0,0,0,.45);animation:pulse 1s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(89,224,160,.45),0 6px 14px rgba(0,0,0,.45)}}
+  .slot.target::after{content:"";position:absolute;inset:-4px -3px;top:calc(var(--ch) - 6px);border:3px dashed #59e0a0;border-radius:10px;pointer-events:none}
+
+  .dealbtn{
+    position:absolute;inset:0;width:var(--cw);height:var(--ch);border-radius:8px;cursor:pointer;
+    background:repeating-linear-gradient(45deg,#274b8a 0 6px,#1d3a6b 6px 12px);
+    border:3px dashed rgba(255,255,255,.85);color:#fff;font-size:13px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.3;
+  }
+  .empty{position:absolute;top:0;left:0;width:var(--cw);height:var(--ch);border:2px dashed rgba(255,255,255,.35);border-radius:8px}
+  .found{position:absolute;top:0;left:0;width:var(--cw);height:var(--ch);border-radius:8px;
+    border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;
+    font-size:calc(var(--cw) * .5);opacity:.85}
+
+  .msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(0,0,0,.8);
+    padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+  .msg.on{opacity:1}
+
+  /* 弹层 */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:18px;z-index:30}
+  .overlay.on{display:flex}
+  .panel{background:#fff;color:var(--ink);border-radius:18px;padding:24px;max-width:440px;width:100%;max-height:88vh;overflow:auto}
+  .panel h1{margin:0 0 6px;font-size:26px;text-align:center}
+  .panel h2{margin:0 0 14px;font-size:20px}
+  .panel p,.panel li{font-size:15px;line-height:1.7}
+  .panel ol,.panel ul{padding-left:22px;margin:8px 0}
+  .levels{display:grid;gap:10px;margin:18px 0}
+  .levels .btn{font-size:17px;padding:14px}
+  .levels .btn small{display:block;font-size:12px;font-weight:400;opacity:.7;margin-top:2px}
+  .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .row .btn{flex:1}
+  .tip{background:#fff7e2;border-left:4px solid var(--gold);padding:10px 12px;border-radius:8px;font-size:14px;margin:12px 0}
+
+  @media (max-width:520px){
+    .brand{font-size:17px;width:100%}
+    .stat{padding:5px 8px;font-size:12px}
+    .stat b{font-size:15px}
+    .btn{padding:9px 12px;font-size:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="brand">蜘蛛纸牌<small id="sub">单花色 · 轻松陪玩</small></div>
+    <div class="stat">步数<br><b id="moves">0</b></div>
+    <div class="stat">收好<br><b id="found">0</b>/8</div>
+    <div class="stat">分数<br><b id="score">500</b></div>
+  </div>
+  <div class="tools">
+    <button class="btn gold" id="hintBtn">提示</button>
+    <button class="btn" id="undoBtn">撤销</button>
+    <button class="btn ghost" id="newBtn">新游戏</button>
+    <button class="btn ghost" id="helpBtn">怎么玩</button>
+    <button class="btn ghost" id="soundBtn">声音：开</button>
+  </div>
+  <div class="board" id="board"></div>
+</div>
+
+<div class="msg" id="msg"></div>
+
+<div class="overlay on" id="startOverlay">
+  <div class="panel">
+    <h1>🕷️ 蜘蛛纸牌</h1>
+    <p style="text-align:center;color:#666;margin-top:0">把同一花色的牌，从 K 排到 A，收成一摞。<br>全部收好 8 摞就赢啦。</p>
+    <div class="levels">
+      <button class="btn gold" data-diff="1">简单 · 一种花色<small>全黑桃，最适合轻松玩</small></button>
+      <button class="btn" data-diff="2">中等 · 两种花色</button>
+      <button class="btn" data-diff="4">困难 · 四种花色</button>
+    </div>
+    <div class="row"><button class="btn ghost" id="startHelp">先看怎么玩</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="helpOverlay">
+  <div class="panel">
+    <h2>怎么玩</h2>
+    <ol>
+      <li>点一张牌选中，再点另一列放下。只能把牌放到比它大 1 的牌上（花色不限），或放到空列。</li>
+      <li>一次可以移动一整串同花色、从大到小连着的牌。</li>
+      <li>一列最上面的牌翻开了，把它移走后会自动翻开下面那张。</li>
+      <li>凑齐同花色 K、Q、J……一直排到 A，这一串会自动收走。</li>
+      <li>没牌可走时，点右上角牌背发下一轮牌，每列各加一张。发牌前不能有空列。</li>
+    </ol>
+    <div class="tip">小窍门：卡住了就点「提示」，会亮出一步能走的牌；走错可点「撤销」。</div>
+    <div class="row"><button class="btn gold" id="helpClose">知道了</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="winOverlay">
+  <div class="panel" style="text-align:center">
+    <h1>🎉 收好啦！</h1>
+    <p id="winText" style="font-size:17px"></p>
+    <div class="row"><button class="btn gold" id="winAgain">再玩一局</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var SUITS = ['♠','♥','♦','♣'];
+  var RANKS = ['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  var RED = {1:true,2:true,0:false,3:false};
+  var SAVE_KEY = 'qtgame-spider-save';
+  var S = null, undoStack = [], selected = null, hintPair = null, soundOn = true, audioCtx = null;
+
+  var $ = function(id){ return document.getElementById(id); };
+  function toast(t){ var m=$('msg'); m.textContent=t; m.classList.add('on'); clearTimeout(m._t); m._t=setTimeout(function(){m.classList.remove('on')},1400); }
+  function beep(freq, dur){
+    if(!soundOn) return;
+    try{
+      audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+      var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.type='sine'; o.frequency.value=freq||520;
+      g.gain.setValueAtTime(.0001,audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.12,audioCtx.currentTime+.01);
+      g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+(dur||.09));
+      o.connect(g); g.connect(audioCtx.destination); o.start();
+      o.stop(audioCtx.currentTime+(dur||.09)+.02);
+    }catch(e){}
+  }
+
+  function shuffled(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+  function buildDeck(diff){
+    var suits = diff===1?[0]:diff===2?[0,1]:[0,1,2,3];
+    var deck=[], per = 8/suits.length; // 共 8 套 K→A
+    for(var s=0;s<suits.length;s++)
+      for(var set=0;set<per;set++)
+        for(var r=1;r<=13;r++) deck.push({rank:r,suit:suits[s],up:false});
+    return shuffled(deck);
+  }
+  function newGame(diff){
+    var deck=buildDeck(diff), cols=[], k=0;
+    for(var c=0;c<10;c++){
+      var n = c<4?6:5, col=[];
+      for(var i=0;i<n;i++){ var card=deck[k++]; card.up=(i===n-1); col.push(card); }
+      cols.push(col);
+    }
+    S={diff:diff,cols:cols,stock:deck.slice(k),found:0,moves:0,score:500};
+    undoStack=[]; selected=null; hintPair=null;
+    $('startOverlay').classList.remove('on'); $('winOverlay').classList.remove('on');
+    $('sub').textContent = (diff===1?'单花色':diff===2?'两种花色':'四种花色')+' · 轻松陪玩';
+    save(); render();
+  }
+  function save(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(S)); }catch(e){} }
+  function load(){ try{ var v=JSON.parse(localStorage.getItem(SAVE_KEY)); if(v&&v.cols&&v.cols.length===10&&v.stock) return v; }catch(e){} return null; }
+  function snapshot(){ undoStack.push(JSON.stringify(S)); if(undoStack.length>200) undoStack.shift(); }
+  function undo(){
+    if(!undoStack.length){ toast('没有可撤销的步骤'); return; }
+    S=JSON.parse(undoStack.pop()); selected=null; hintPair=null; save(); render(); beep(360);
+  }
+
+  // 从 idx 到列尾是否是一串可整体移动的同花色递减牌
+  function isRun(col,idx){
+    var a=S.cols[col];
+    if(!a[idx]||!a[idx].up) return false;
+    for(var i=idx+1;i<a.length;i++){
+      if(a[i].rank!==a[i-1].rank-1 || a[i].suit!==a[i-1].suit) return false;
+    }
+    return true;
+  }
+  function movableStart(col){
+    var a=S.cols[col];
+    for(var i=a.length-1;i>=0;i--){ if(a[i].up) return isRun(col,i)?i:(a.length-1); }
+    return -1;
+  }
+  function canDrop(from,idx,to){
+    if(from===to) return false;
+    var dest=S.cols[to], moving=S.cols[from][idx];
+    if(dest.length===0) return true;
+    var top=dest[dest.length-1];
+    return top.rank===moving.rank+1;
+  }
+
+  function flipBottom(col){ var a=S.cols[col]; if(a.length && !a[a.length-1].up) a[a.length-1].up=true; }
+  function collectRuns(){
+    var changed=true;
+    while(changed){
+      changed=false;
+      for(var c=0;c<10;c++){
+        var a=S.cols[c];
+        if(a.length<13) continue;
+        var st=a.length-13, ok=true;
+        for(var i=0;i<13;i++){
+          var card=a[st+i];
+          if(!card.up || card.rank!==13-i || card.suit!==a[st].suit){ ok=false; break; }
+        }
+        if(ok){
+          snapshot(); a.splice(st,13); S.found++; S.score+=100; flipBottom(c);
+          changed=true; beep(880,.16); toast('收好一摞！+100');
+        }
+      }
+    }
+  }
+  function move(from,idx,to){
+    snapshot();
+    var a=S.cols[from], b=S.cols[to], group=a.splice(idx);
+    for(var i=0;i<group.length;i++) group[i].up=true;
+    for(var j=0;j<group.length;j++) b.push(group[j]);
+    flipBottom(from);
+    S.moves++; S.score=Math.max(0,S.score-1);
+    selected=null; hintPair=null; beep(560);
+    collectRuns(); save(); render();
+    if(S.found===8) win();
+  }
+  function deal(){
+    var empty=S.cols.some(function(c){ return c.length===0; });
+    if(empty){ toast('有空列时不能发牌，先把牌放过去'); return; }
+    if(!S.stock.length){ toast('牌发完啦'); return; }
+    snapshot();
+    for(var c=0;c<10;c++){ var card=S.stock.shift(); card.up=true; S.cols[c].push(card); }
+    S.moves++; selected=null; hintPair=null; beep(440); save(); render();
+    collectRuns(); render();
+    if(S.found===8) win();
+  }
+  function win(){
+    $('winText').textContent='一共走了 '+S.moves+' 步，得了 '+S.score+' 分。妈妈真厉害！';
+    $('winOverlay').classList.add('on');
+    beep(1046,.2); setTimeout(function(){beep(1318,.25)},180);
+  }
+  function hint(){
+    for(var c=0;c<10;c++){
+      var idx=movableStart(c);
+      if(idx<0) continue;
+      for(var to=0;to<10;to++){ if(to!==c && canDrop(c,idx,to)){ hintPair={from:c,idx:idx,to:to}; render(); toast('把亮起的牌搬到绿框那列'); beep(700); return; } }
+    }
+    if(S.stock.length) toast('没有能走的牌了，点右上角牌背发下一轮');
+    else toast('没有能走的牌了，试试撤销几步');
+  }
+
+  function metrics(){
+    var w=Math.min(window.innerWidth||800,1000);
+    var cw=Math.max(42,Math.min(76,Math.floor((w-70)/10)));
+    return {cw:cw,ch:Math.round(cw*1.38),down:Math.round(cw*.30),up:Math.round(cw*.52)};
+  }
+  function cardFace(card,extra){
+    var d=document.createElement('div');
+    d.className='card face'+(RED[card.suit]?' red':'')+(extra?' '+extra:'');
+    var r=document.createElement('span'); r.className='r'; r.textContent=RANKS[card.rank];
+    var s=document.createElement('span'); s.className='s'; s.textContent=SUITS[card.suit];
+    var b=document.createElement('span'); b.className='big'; b.textContent=SUITS[card.suit];
+    d.appendChild(r); d.appendChild(s); d.appendChild(b);
+    return d;
+  }
+  function render(){
+    if(!S) return;
+    var m=metrics(), root=document.documentElement;
+    root.style.setProperty('--cw',m.cw+'px'); root.style.setProperty('--ch',m.ch+'px');
+    root.style.setProperty('--down',m.down+'px'); root.style.setProperty('--up',m.up+'px');
+    var board=$('board'); board.innerHTML='';
+
+    // 右上角：收牌区 + 牌堆
+    var f=document.createElement('div'); f.className='slot';
+    var fd=document.createElement('div'); fd.className='found'; fd.textContent='♠';
+    f.appendChild(fd); board.appendChild(f);
+
+    var st=document.createElement('div'); st.className='slot';
+    if(S.stock.length){
+      var dealBtn=document.createElement('div'); dealBtn.className='dealbtn';
+      dealBtn.textContent='发牌\n'+S.stock.length/10+'次';
+      dealBtn.onclick=deal; st.appendChild(dealBtn);
+    } else {
+      var done=document.createElement('div'); done.className='found'; done.textContent='✓';
+      st.appendChild(done);
+    }
+    board.appendChild(st);
+
+    for(var c=0;c<10;c++){
+      var slot=document.createElement('div'); slot.className='slot';
+      var pile=document.createElement('div'); pile.className='pile';
+      var a=S.cols[c], y=0;
+      if(!a.length){ var e=document.createElement('div'); e.className='empty'; pile.appendChild(e); }
+      for(var i=0;i<a.length;i++){
+        var card=a[i], el;
+        if(card.up){
+          var extra='';
+          if(selected && selected.col===c && selected.idx<=i) extra='sel';
+          if(hintPair && hintPair.from===c && hintPair.idx<=i) extra='hint';
+          el=cardFace(card,extra);
+          (function(col,idx){ el.onclick=function(){ onCard(col,idx); }; })(c,i);
+        } else {
+          el=document.createElement('div'); el.className='card back';
+          el.onclick=(function(col,idx){ return function(){ onCard(col,idx); }; })(c,i);
+        }
+        el.style.top=y+'px';
+        pile.appendChild(el);
+        y += card.up ? m.up : m.down;
+      }
+      pile.style.height=(y+m.ch)+'px';
+      slot.appendChild(pile);
+      if(hintPair && hintPair.to===c) slot.classList.add('target');
+      (function(col){ slot.ondblclick=function(){ autoTo(col); }; })(c);
+      board.appendChild(slot);
+    }
+    $('moves').textContent=S.moves;
+    $('found').textContent=S.found;
+    $('score').textContent=S.score;
+    $('undoBtn').disabled=!undoStack.length;
+  }
+
+  function onCard(col,i){
+    hintPair=null;
+    var a=S.cols[col];
+    if(selected){
+      if(selected.col===col){
+        if(i>=selected.idx){ selected=null; } // 再点选中串，取消
+        else { trySelect(col,i); }
+      } else {
+        if(isRun(selected.col,selected.idx) && canDrop(selected.col,selected.idx,col)) move(selected.col,selected.idx,col);
+        else { toast('这里放不下：要放到比它大 1 的牌上'); selected=null; }
+        return;
+      }
+    } else trySelect(col,i);
+    render();
+  }
+  function trySelect(col,i){
+    var a=S.cols[col];
+    if(!a[i] || !a[i].up) return;
+    if(isRun(col,i)){ selected={col:col,idx:i}; beep(480); }
+    else if(i===a.length-1){ selected={col:col,idx:i}; beep(480); }
+    else toast('一次只能移动同花色、从大到小连着的一串');
+  }
+  function autoTo(col){
+    if(!selected) return;
+    if(isRun(selected.col,selected.idx) && canDrop(selected.col,selected.idx,col)) move(selected.col,selected.idx,col);
+  }
+
+  // 事件绑定
+  Array.prototype.forEach.call(document.querySelectorAll('[data-diff]'),function(b){
+    b.onclick=function(){ newGame(parseInt(b.getAttribute('data-diff'),10)); };
+  });
+  $('hintBtn').onclick=hint;
+  $('undoBtn').onclick=undo;
+  $('newBtn').onclick=function(){ $('startOverlay').classList.add('on'); };
+  $('helpBtn').onclick=function(){ $('helpOverlay').classList.add('on'); };
+  $('startHelp').onclick=function(){ $('helpOverlay').classList.add('on'); };
+  $('helpClose').onclick=function(){ $('helpOverlay').classList.remove('on'); };
+  $('winAgain').onclick=function(){ $('winOverlay').classList.remove('on'); $('startOverlay').classList.add('on'); };
+  $('soundBtn').onclick=function(){ soundOn=!soundOn; this.textContent='声音：'+(soundOn?'开':'关'); };
+  window.addEventListener('resize',function(){ render(); });
+
+  var saved=load();
+  if(saved){ S=saved; $('startOverlay').classList.remove('on'); render(); }
+})();
+</script>
+</body>
+</html>

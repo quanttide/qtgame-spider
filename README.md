@@ -40,7 +40,7 @@
 | 对局（`src/index.html`） | 可玩：单/双/四花色三档难度、十列牌局、五轮发牌、自动翻牌与收摞、提示、撤销（含收牌）、本地存档续玩 |
 | 界面 | 大牌面、大字号，鼠标与触屏点选，窄屏自适应；开始菜单选难度，规则可随时重看，通关有结算 |
 | 站点发布 | 已上线 spider.game.quanttide.com：打 tag（`v*`）→ OSS 桶 `qtgame-spider-site` → CDN（见 `.github/workflows/deploy-site.yml`） |
-| TapTap | 上架准备中：H5 小游戏通道，包体 `npm run pack:taptap`、素材 `npm run intro`（产物在 `docs/intro/`） |
+| TapTap | 已提审：App `1167518`，首版 `V-20261215` 审核中（H5 小游戏通道，包体 `npm run pack:taptap`、素材 `npm run intro`，产物在 `docs/intro/`） |
 
 ## 上手
 

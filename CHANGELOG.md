@@ -2,6 +2,7 @@
 
 ## 未发布
 
+- 站点资源（OSS 桶 / CDN 域名 / CDN 规则 / DNS 记录）补 `manifests/terraform/` 并 import 进 terraform 状态；`deploy` 工作流先 `terraform apply` 再上传
 - 发牌动画：开局与每轮发牌的新牌从牌堆位飞进各自牌列，按列错开 0.05 秒落地（0.34 秒，落地前藏着不拦点击）；顺带把发牌后的存档挪到收摞之后，刷新不再退回收摞前。
 - TapTap 提审：首版 `V-20261215` 提交审核（App `1167518`，H5 小游戏通道），商店名「量潮蜘蛛纸牌」、类型休闲、分发置「正式上线」；资质三件已办——AI 声明与适龄 8 通过、不处理个人信息声明审核中。
 - TapTap 上架准备：`scripts/pack-taptap.mjs` 打 H5 包（zip 根下只有一个游戏文件夹），`scripts/intro.mjs` 出图标、横竖宣传图、四张实机截图与 18.9 秒录屏，产物入库 `docs/intro/`，`npm run intro:check` 核规格。

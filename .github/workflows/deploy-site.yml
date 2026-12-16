@@ -41,6 +41,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup terraform
+        uses: hashicorp/setup-terraform@v3
+
+      # 站点资源（桶 / CDN / CDN 规则 / DNS）已在 terraform 状态里，改动走 terraform
+      - name: Apply infrastructure (Terraform)
+        working-directory: manifests/terraform
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=quanttide-terraform-state" \
+            -backend-config="key=qtgame-spider/site.tfstate" \
+            -backend-config="region=cn-hangzhou"
+          terraform apply -input=false -auto-approve
+        env:
+          ALICLOUD_ACCESS_KEY: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
+          ALICLOUD_SECRET_KEY: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
+
 
       - name: Setup ossutil
         uses: manyuanrong/setup-ossutil@v3.0

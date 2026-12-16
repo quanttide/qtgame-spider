@@ -2,8 +2,6 @@
 
 蜘蛛纸牌单页游戏：104 张牌摆成十列，把同一花色从 K 到 A 依次叠好就能收成一摞，八摞全收好即通关。默认单花色（全黑桃），适合轻松玩；可选两种、四种花色加难度。按住牌拖到目标列松手即可放下（也支持点选），拖时牌跟手浮起、落点高亮、放错自动回弹；卡住有提示、走错能撤销，自动翻牌与自动收摞。零外部依赖，`src/index.html` 一个文件即整局，浏览器直接打开就能玩。
 
-在线玩：<https://spider.game.quanttide.com>
-
 ## 玩法规则
 
 **发牌**
@@ -39,8 +37,8 @@
 |---|---|
 | 对局（`src/index.html`） | 可玩：单/双/四花色三档难度、十列牌局、五轮发牌、自动翻牌与收摞、提示、撤销（含收牌）、本地存档续玩 |
 | 界面 | 大牌面、大字号，鼠标与触屏点选，窄屏自适应；开始菜单选难度，规则可随时重看，通关有结算 |
-| 站点发布 | 已上线 spider.game.quanttide.com：打 tag（`v*`）→ OSS 桶 `qtgame-spider-site` → CDN（见 `.github/workflows/deploy-site.yml`） |
-| TapTap | 已提审：App `1167518`，首版 `V-20261215` 审核中（H5 小游戏通道，包体 `npm run pack:taptap`、素材 `npm run intro`，产物在 `docs/intro/`） |
+| 站点发布 | 已下线（spider.game.quanttide.com 停用，桶 qtgame-spider-site 已删，`deploy-site.yml` 与 terraform 一并移除） |
+| TapTap | 已上线：App `1167518`，首版 `V-20261215`（H5 小游戏通道，包体 `npm run pack:taptap`、素材 `npm run intro`，产物在 `docs/intro/`） |
 
 ## 上手
 
